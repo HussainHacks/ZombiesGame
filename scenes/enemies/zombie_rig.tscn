@@ -52,9 +52,9 @@ bind/14/name = &"Handbag"
 bind/14/bone = -1
 bind/14/pose = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.27, -0.84, 0.04)
 
-[node name="ZombieRig" type="Node3D" unique_id=1592659435]
+[node name="ZombieRig" type="Node3D" unique_id=1091636688]
 
-[node name="Skeleton3D" type="Skeleton3D" parent="." unique_id=1922545203]
+[node name="Skeleton3D" type="Skeleton3D" parent="." unique_id=46583273]
 bones/0/name = "Hips"
 bones/0/parent = -1
 bones/0/rest = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0)
@@ -161,11 +161,11 @@ bones/14/position = Vector3(0, -0.32, -0.04)
 bones/14/rotation = Quaternion(0, 0, 0, 1)
 bones/14/scale = Vector3(1, 1, 1)
 
-[node name="ZombieMesh" type="MeshInstance3D" parent="Skeleton3D" unique_id=2040111936]
+[node name="ZombieMesh" type="MeshInstance3D" parent="Skeleton3D" unique_id=1889087782]
 material_override = ExtResource("1_l7f3o")
 mesh = ExtResource("2_q7u1s")
 skin = SubResource("Skin_pp35i")
 skeleton = NodePath("..")
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1499795465]
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1314058537]
 libraries/ = ExtResource("3_pf17h")

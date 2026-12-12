@@ -33,6 +33,12 @@ func run_all(tree: SceneTree) -> Dictionary:
 
 	player.set_process_unhandled_input(false)
 	rm.stop_and_cleanup()
+	var iron := compound.get_node("PerkIronHeart") as PerkMachine
+	pm.balance = 10000
+	if iron.can_purchase(player,pm):
+		results["failed"] += 1
+		results["failures"].append("Perk machine accepted purchase without power")
+	compound.get_node("PowerPanel").interact(player)
 
 	await _run_test("buy_perk_updates_stats_health_hud_and_events", _test_buy_perk.bind(tree, compound, player, pm, hud), results)
 	await tree.physics_frame

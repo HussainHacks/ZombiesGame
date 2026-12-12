@@ -122,9 +122,9 @@ func apply_all() -> void:
 			var we := enode as WorldEnvironment
 			if we != null and we.environment != null:
 				we.environment.glow_enabled = not is_low
-				we.environment.ssao_enabled = false
-				we.environment.fog_density = 0.015 if is_low else 0.022
-				we.environment.fog_sky_affect = 0.35 if is_low else 0.75
+				we.environment.ssao_enabled = not is_low
+				we.environment.fog_density = 0.48 if is_low else 0.62
+				we.environment.fog_sky_affect = 0.25
 		for node: Node in tree.get_nodes_in_group("player"):
 			if node.has_method("apply_settings"):
 				node.call("apply_settings", mouse_sensitivity, fov)

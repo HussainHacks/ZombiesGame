@@ -9,6 +9,8 @@ signal balance_changed(new_balance: int, delta: int, reason: String)
 var balance: int = 500
 
 
+var combat_multiplier := 1
+
 func _ready() -> void:
 	reset_balance()
 
@@ -66,6 +68,7 @@ func reward_zombie_hit(zombie: ZombieAI) -> int:
 	if zombie == null or not _can_transact():
 		return 0
 	var pts: int = zombie.data.points_hit if zombie.data != null else (config.points_per_hit if config != null else 10)
+	pts *= combat_multiplier
 	if add_points(pts, "hit"):
 		return pts
 	return 0
@@ -78,7 +81,7 @@ func reward_zombie_kill(zombie: ZombieAI, is_headshot: bool) -> int:
 
 	var base_kill: int = zombie.data.points_kill if zombie.data != null else (config.points_per_kill if config != null else 60)
 	var bonus: int = (config.points_headshot_bonus if config != null else 40) if is_headshot else 0
-	var total: int = base_kill + bonus
+	var total: int = (base_kill + bonus)*combat_multiplier
 	var reason: String = "headshot_kill" if is_headshot else "kill"
 	if add_points(total, reason):
 		return total

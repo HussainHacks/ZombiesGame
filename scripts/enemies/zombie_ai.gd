@@ -535,6 +535,8 @@ func _relocate_to_navmesh(dest: Vector3) -> void:
 
 
 func _on_damaged(_amount: float, is_headshot: bool, source: Node, _remaining: float) -> void:
+	if DisplayServer.get_name()!="headless" and is_inside_tree():
+		_spray(is_headshot,_remaining<=0)
 	last_hit_headshot = is_headshot
 	last_hit_source = source
 	if current_state == State.DEAD:
@@ -602,6 +604,24 @@ func _update_watchdog(delta: float, dist_to_player: float) -> void:
 		stall_watchdog_triggered.emit(self)
 
 
+var hound: Node3D
+
+func set_hound(enabled: bool) -> void:
+	if enabled and not hound:
+		hound = preload("res://scripts/enemies/ash_hound.gd").new()
+		add_child(hound)
+	if hound:
+		hound.visible = enabled
+		hound.rotation = Vector3.ZERO
+	visual.visible = not enabled
+	body_hitbox.position.y = -.29 if enabled else 0.
+	var hit_shape := body_hitbox.get_node("CollisionShape3D") as CollisionShape3D
+	if hound:
+		var bounds := BoxShape3D.new()
+		bounds.size = Vector3(.51,.64,1.13) if enabled else Vector3(.55,1,.35)
+		hit_shape.shape = bounds
+	head_hitbox.position = Vector3(0,-.56,-.55) if enabled else Vector3.ZERO
+
 func reset_for_pool(spawn_pos: Vector3, health_mult: float = 1.0, speed_mult: float = 1.0) -> void:
 	_release_barricade_slot()
 	assigned_barricade = null
@@ -640,7 +660,7 @@ func reset_for_pool(spawn_pos: Vector3, health_mult: float = 1.0, speed_mult: fl
 		health_component.restore_full_health()
 	apply_round_scaling(health_mult, speed_mult)
 	if visual:
-		visual.visible = true
+		set_hound(false)
 		if visual.has_method("reset_visual"):
 			visual.call("reset_visual")
 		elif visual.body_pivot:
@@ -668,3 +688,32 @@ func _on_died(_source: Node) -> void:
 
 func get_state_name() -> String:
 	return State.keys()[current_state]
+
+
+func _spray(head: bool, lethal: bool) -> void:
+	var burst := CPUParticles3D.new()
+	burst.emitting = false
+	burst.one_shot = true
+	burst.lifetime = .52
+	burst.explosiveness = 1
+	burst.amount = 34 if head and lethal else 11
+	burst.direction = Vector3.UP
+	burst.spread = 82
+	burst.gravity = Vector3.DOWN*10
+	burst.initial_velocity_min = 1.6
+	burst.initial_velocity_max = 3.7
+	burst.scale_amount_min = .35
+	var drop := SphereMesh.new()
+	drop.radius = .025
+	drop.height = .076
+	drop.radial_segments = 5
+	drop.rings = 3
+	var red := StandardMaterial3D.new()
+	red.albedo_color = Color("931817")
+	red.roughness = .25
+	drop.material = red
+	burst.mesh = drop
+	get_parent().add_child(burst)
+	burst.global_position = global_position+Vector3.UP*(1.66 if head else 1.16)
+	burst.finished.connect(burst.queue_free)
+	burst.emitting = true

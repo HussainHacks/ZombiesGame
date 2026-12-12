@@ -17,7 +17,17 @@ var _audio_player: AudioStreamPlayer3D = null
 var _chime_stream: AudioStreamWAV = null
 
 
+var powered := true
+
+func set_power(enabled: bool) -> void:
+	powered = enabled
+	if sign_mesh:
+		sign_mesh.visible = enabled
+	if sign_label:
+		sign_label.visible = enabled
+
 func _ready() -> void:
+	add_to_group("perk_cabinets")
 	collision_layer = 16
 	collision_mask = 0
 	_apply_visual_branding()
@@ -69,7 +79,7 @@ func get_effective_cost(_player: Node = null) -> int:
 
 
 func can_purchase(player: Node, points_manager: PointsManager) -> bool:
-	if perk_data == null or player == null:
+	if not powered or perk_data == null or player == null:
 		return false
 	var pm: PerkManager = player.get("perk_manager") as PerkManager
 	if pm == null or not pm.can_acquire_perk(perk_data):
@@ -78,6 +88,8 @@ func can_purchase(player: Node, points_manager: PointsManager) -> bool:
 
 
 func get_prompt_text(player: Node = null) -> String:
+	if not powered:
+		return "Restore power at the start room breaker"
 	if perk_data == null:
 		return ""
 	var pm: PerkManager = player.get("perk_manager") as PerkManager if player != null else null

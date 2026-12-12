@@ -126,6 +126,11 @@ func reset_round_repair_cap() -> void:
 	rewards_granted_this_round = 0
 
 
+func restore_boards() -> void:
+	intact_boards = max_boards
+	_sync_state(true)
+
+
 func reset_barricade() -> void:
 	intact_boards = max_boards
 	rewards_granted_this_round = 0

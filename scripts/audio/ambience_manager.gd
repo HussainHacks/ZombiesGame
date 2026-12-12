@@ -10,6 +10,8 @@ var _wind_player: AudioStreamPlayer
 var _crickets_player: AudioStreamPlayer
 var _moan_player: AudioStreamPlayer
 var _drone_player: AudioStreamPlayer
+var _near_timer := 1.0
+var _near_voice := AudioStreamPlayer3D.new()
 var _moan_timer: float = 12.0
 var _rng := RandomNumberGenerator.new()
 
@@ -21,6 +23,11 @@ func _ready() -> void:
 
 	_wind_player = _make_player(&"Ambience", -10.0, _create_wind_loop())
 	_crickets_player = _make_player(&"Ambience", -14.0, _create_crickets_loop())
+	_near_voice.stream = _create_distant_moan()
+	_near_voice.bus = &"Ambience"
+	_near_voice.unit_size = 3
+	_near_voice.max_distance = 24
+	add_child(_near_voice)
 	_moan_player = _make_player(&"Ambience", -11.0, _create_distant_moan())
 	_drone_player = _make_player(&"Music", -18.0, _create_dark_drone())
 
@@ -79,6 +86,21 @@ func _process(delta: float) -> void:
 	var gs: Node = get_node_or_null("/root/GameState")
 	if gs != null and not bool(gs.call("is_playing")):
 		return
+	_near_timer -= delta
+	if _near_timer<=0:
+		_near_timer = _rng.randf_range(2.0,4.8)
+		var listener := get_tree().get_first_node_in_group("player") as Node3D
+		var best := 24.0
+		if listener:
+			for z in get_tree().get_nodes_in_group("zombies"):
+				if z is ZombieAI and z.is_visible_in_tree() and not z.health_component.is_dead:
+					var distance := listener.global_position.distance_to(z.global_position)
+					if distance<best:
+						best = distance
+						_near_voice.global_position = z.global_position+Vector3.UP
+			if best<24:
+				_near_voice.pitch_scale = _rng.randf_range(.73,1.13)
+				_near_voice.play()
 	_moan_timer -= delta
 	if _moan_timer <= 0.0:
 		_moan_timer = _rng.randf_range(14.0, 26.0)

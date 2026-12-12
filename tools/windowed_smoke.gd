@@ -15,6 +15,8 @@ func _run_smoke() -> void:
 	root.add_child(menu)
 	for _i: int in range(15):
 		await process_frame
+	if OS.get_cmdline_user_args().has("--capture"):
+		root.get_texture().get_image().save_png("res://.godot/menu_preview.png")
 	menu.queue_free()
 	await process_frame
 
@@ -29,6 +31,8 @@ func _run_smoke() -> void:
 	for _i: int in range(60):
 		await process_frame
 
+	if OS.get_cmdline_user_args().has("--capture"):
+		root.get_texture().get_image().save_png("res://.godot/play_preview.png")
 	var hud := compound.get_node_or_null("HUD")
 	var sub_panel := hud.get_node_or_null("SubtitlePanel") as PanelContainer if hud != null else null
 	var sub_lbl := hud.get_node_or_null("SubtitlePanel/SubtitleLabel") as RichTextLabel if hud != null else null

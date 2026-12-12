@@ -14,7 +14,10 @@ signal menu_requested
 @onready var menu_button: Button = $CenterContainer/PanelContainer/VBoxContainer/Buttons/MenuButton
 
 
+var _score := preload("res://scripts/audio/night_score.gd").new()
+
 func _ready() -> void:
+	add_child(_score)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if root_panel:
 		UiFocusHelper.apply_focus_theme(root_panel)
@@ -33,11 +36,13 @@ func _ready() -> void:
 
 
 func _on_run_started() -> void:
+	_score.stop()
 	if root_panel:
 		root_panel.visible = false
 
 
 func _on_run_ended(stats: Dictionary) -> void:
+	_score.cue([12,7,3,2,0,-5,-10,-12],.88)
 	if root_panel:
 		root_panel.visible = true
 	UiFocusHelper.grab_safe(restart_button)

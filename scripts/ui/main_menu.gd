@@ -36,6 +36,15 @@ var _last_main_focus: Control = null
 
 
 func _ready() -> void:
+	var stage := preload("res://scripts/ui/night_stage.gd").new()
+	add_child(stage)
+	$Background.color = Color(.01,.015,.025,.34)
+	var score := preload("res://scripts/audio/night_score.gd").new()
+	add_child(score)
+	score.cue([0,7,12,13,7,3,2,-5],1.35,true)
+	var title := $CenterContainer/MainPanel/VBox/TitleLabel as Label
+	title.add_theme_color_override("font_color",Color("de4836"))
+	notice_label.text = "EAST COMPOUND  /  Restore power by the hall door."
 	UiFocusHelper.apply_focus_theme(self)
 	if get_tree() != null:
 		get_tree().paused = false
@@ -113,7 +122,7 @@ func _refresh_summary() -> void:
 		]
 	if notice_label:
 		var was_corrupt: bool = bool(sm.get("last_load_was_corrupt"))
-		notice_label.visible = was_corrupt
+		notice_label.visible = true
 		if was_corrupt:
 			notice_label.text = "Corrupt save detected; defaults restored."
 

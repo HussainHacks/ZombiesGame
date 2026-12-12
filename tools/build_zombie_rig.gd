@@ -1,7 +1,5 @@
 extends SceneTree
-## Generates the shared 15-bone humanoid zombie rig, both comedy variant meshes
-## (male dad-bod Hawaiian shirt & female beehive leopard-print handbag), shared
-## vertex-color material, animation library, and ZombieVariantData resources.
+## Builds two skinned survivors of the outbreak.
 ## Run with: godot --headless --script res://tools/build_zombie_rig.gd
 
 const MAT_PATH := "res://resources/materials/mat_zombie_shared.tres"
@@ -79,10 +77,8 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://resources/materials"))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://scenes/enemies"))
 
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.86
-	mat.metallic = 0.02
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://resources/materials/infected.gdshader")
 	ResourceSaver.save(mat, MAT_PATH)
 
 	var skel := Skeleton3D.new()
@@ -155,158 +151,77 @@ func _initialize() -> void:
 	ResourceSaver.save(packed, RIG_SCENE_PATH)
 	rig_root.free()
 
-	print("[build_zombie_rig] Built male+female comedy variants, shared material, and anim lib.")
+	print("[build_zombie_rig] Built male+female variants, shared material, and anim lib.")
 	quit(0)
 
 
 func _build_male_mesh(wp: Array[Vector3]) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-
-	var col_skin := Color(0.42, 0.54, 0.36, 1.0)
-	var col_hawaii_bg := Color(0.12, 0.52, 0.56, 1.0)
-	var col_flower_red := Color(0.92, 0.24, 0.28, 1.0)
-	var col_flower_yel := Color(0.96, 0.82, 0.20, 1.0)
-	var col_shorts := Color(0.32, 0.28, 0.20, 1.0)
-	var col_sock := Color(0.88, 0.88, 0.84, 1.0)
-	var col_sandal := Color(0.36, 0.20, 0.10, 1.0)
-	var col_hair := Color(0.14, 0.10, 0.08, 1.0)
-	var col_eye := Color(0.95, 0.28, 0.10, 1.0)
-
-	# Hips / Dad shorts
-	_add_box(st, wp[Bone.HIPS] + Vector3(0.0, 0.02, 0.0), Vector3(0.42, 0.20, 0.28), Bone.HIPS, col_shorts)
-	# Spine + too-short torn Hawaiian shirt + floral blotches
-	_add_box(st, wp[Bone.SPINE] + Vector3(0.0, 0.14, 0.0), Vector3(0.44, 0.22, 0.28), Bone.SPINE, col_hawaii_bg)
-	_add_box(st, wp[Bone.CHEST] + Vector3(0.0, 0.08, 0.0), Vector3(0.50, 0.28, 0.28), Bone.CHEST, col_hawaii_bg)
-	_add_box(st, wp[Bone.CHEST] + Vector3(-0.14, 0.10, -0.145), Vector3(0.10, 0.10, 0.02), Bone.CHEST, col_flower_red)
-	_add_box(st, wp[Bone.CHEST] + Vector3(0.12, 0.04, -0.145), Vector3(0.09, 0.09, 0.02), Bone.CHEST, col_flower_yel)
-	_add_box(st, wp[Bone.CHEST] + Vector3(0.04, 0.12, 0.145), Vector3(0.12, 0.10, 0.02), Bone.CHEST, col_flower_red)
-
-	# Exaggerated dad-bod belly sticking WAY out below the shirt!
-	_add_box(st, wp[Bone.BELLY] + Vector3(0.0, -0.02, -0.04), Vector3(0.42, 0.28, 0.30), Bone.BELLY, col_skin)
-	_add_box(st, wp[Bone.BELLY] + Vector3(0.0, -0.05, -0.195), Vector3(0.04, 0.03, 0.02), Bone.BELLY, Color(0.24, 0.32, 0.20, 1.0)) # belly button
-
-	# Head + bald dome + tragic comb-over strip + eyes
-	_add_box(st, wp[Bone.HEAD] + Vector3(0.0, 0.10, -0.01), Vector3(0.26, 0.27, 0.25), Bone.HEAD, col_skin)
-	_add_box(st, wp[Bone.HEAD] + Vector3(-0.02, 0.245, -0.01), Vector3(0.22, 0.035, 0.14), Bone.HEAD, col_hair) # comb-over
-	_add_box(st, wp[Bone.HEAD] + Vector3(0.135, 0.15, 0.0), Vector3(0.03, 0.10, 0.16), Bone.HEAD, col_hair) # side fringe
-	_add_box(st, wp[Bone.HEAD] + Vector3(-0.065, 0.14, -0.14), Vector3(0.045, 0.035, 0.02), Bone.HEAD, col_eye)
-	_add_box(st, wp[Bone.HEAD] + Vector3(0.065, 0.14, -0.14), Vector3(0.045, 0.035, 0.02), Bone.HEAD, col_eye)
-
-	# Arms (short Hawaiian sleeves + thick arms)
-	_add_box(st, wp[Bone.UPPER_ARM_L] + Vector3(0.0, -0.12, 0.0), Vector3(0.14, 0.26, 0.14), Bone.UPPER_ARM_L, col_hawaii_bg)
-	_add_box(st, wp[Bone.FOREARM_L] + Vector3(0.0, -0.15, 0.0), Vector3(0.12, 0.30, 0.12), Bone.FOREARM_L, col_skin)
-	_add_box(st, wp[Bone.UPPER_ARM_R] + Vector3(0.0, -0.12, 0.0), Vector3(0.14, 0.26, 0.14), Bone.UPPER_ARM_R, col_hawaii_bg)
-	_add_box(st, wp[Bone.FOREARM_R] + Vector3(0.0, -0.15, 0.0), Vector3(0.12, 0.30, 0.12), Bone.FOREARM_R, col_skin)
-
-	# Left Leg: Shorts + tall white sock + brown sandal
-	_add_box(st, wp[Bone.THIGH_L] + Vector3(0.0, -0.16, 0.0), Vector3(0.19, 0.34, 0.19), Bone.THIGH_L, col_shorts)
-	_add_box(st, wp[Bone.THIGH_L] + Vector3(0.0, -0.37, 0.0), Vector3(0.14, 0.10, 0.14), Bone.THIGH_L, col_skin)
-	_add_box(st, wp[Bone.SHIN_L] + Vector3(0.0, -0.19, 0.0), Vector3(0.13, 0.36, 0.13), Bone.SHIN_L, col_sock)
-	_add_box(st, wp[Bone.SHIN_L] + Vector3(0.0, -0.40, -0.04), Vector3(0.16, 0.06, 0.24), Bone.SHIN_L, col_sandal)
-
-	# Right Leg: Shorts + tall white sock + MISSING SHOE (bare green foot!)
-	_add_box(st, wp[Bone.THIGH_R] + Vector3(0.0, -0.16, 0.0), Vector3(0.19, 0.34, 0.19), Bone.THIGH_R, col_shorts)
-	_add_box(st, wp[Bone.THIGH_R] + Vector3(0.0, -0.37, 0.0), Vector3(0.14, 0.10, 0.14), Bone.THIGH_R, col_skin)
-	_add_box(st, wp[Bone.SHIN_R] + Vector3(0.0, -0.19, 0.0), Vector3(0.13, 0.36, 0.13), Bone.SHIN_R, col_sock)
-	_add_box(st, wp[Bone.SHIN_R] + Vector3(0.0, -0.40, -0.04), Vector3(0.13, 0.05, 0.22), Bone.SHIN_R, col_skin)
-
-	st.generate_normals()
-	return st.commit()
+	return _infected(wp, false)
 
 
 func _build_female_mesh(wp: Array[Vector3]) -> ArrayMesh:
+	return _infected(wp, true)
+
+
+func _infected(wp: Array[Vector3], lean: bool) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-
-	var col_skin := Color(0.45, 0.55, 0.40, 1.0)
-	var col_leo_base := Color(0.82, 0.64, 0.24, 1.0)
-	var col_leo_spot := Color(0.18, 0.11, 0.06, 1.0)
-	var col_skirt := Color(0.14, 0.12, 0.18, 1.0)
-	var col_hair := Color(0.24, 0.14, 0.09, 1.0)
-	var col_curler1 := Color(0.95, 0.35, 0.68, 1.0)
-	var col_curler2 := Color(0.28, 0.78, 0.94, 1.0)
-	var col_bag := Color(0.86, 0.16, 0.46, 1.0)
-	var col_gold := Color(0.95, 0.80, 0.22, 1.0)
-	var col_heel := Color(0.75, 0.12, 0.18, 1.0)
-	var col_eye := Color(0.95, 0.28, 0.12, 1.0)
-
-	# Hips / Skirt
-	_add_box(st, wp[Bone.HIPS] + Vector3(0.0, 0.00, 0.0), Vector3(0.40, 0.24, 0.26), Bone.HIPS, col_skirt)
-	# Leopard-print top with prominent spot patches
-	_add_box(st, wp[Bone.SPINE] + Vector3(0.0, 0.12, 0.0), Vector3(0.32, 0.24, 0.22), Bone.SPINE, col_leo_base)
-	_add_box(st, wp[Bone.CHEST] + Vector3(0.0, 0.08, 0.0), Vector3(0.38, 0.26, 0.24), Bone.CHEST, col_leo_base)
-	for sp: Vector3 in [
-		Vector3(-0.10, 0.12, -0.125), Vector3(0.08, 0.05, -0.125),
-		Vector3(-0.02, -0.02, -0.125), Vector3(0.11, 0.14, 0.125),
-		Vector3(-0.09, 0.04, 0.125),
-	]:
-		_add_box(st, wp[Bone.CHEST] + sp, Vector3(0.07, 0.06, 0.02), Bone.CHEST, col_leo_spot)
-
-	# Head + eyes
-	_add_box(st, wp[Bone.HEAD] + Vector3(0.0, 0.10, -0.01), Vector3(0.23, 0.25, 0.22), Bone.HEAD, col_skin)
-	_add_box(st, wp[Bone.HEAD] + Vector3(-0.055, 0.13, -0.125), Vector3(0.04, 0.032, 0.02), Bone.HEAD, col_eye)
-	_add_box(st, wp[Bone.HEAD] + Vector3(0.055, 0.13, -0.125), Vector3(0.04, 0.032, 0.02), Bone.HEAD, col_eye)
-
-	# HUGE Beehive Hair (on Hair bone for secondary bounce!) + TWO CURLERS!
-	_add_box(st, wp[Bone.HAIR] + Vector3(0.0, 0.08, 0.02), Vector3(0.32, 0.24, 0.30), Bone.HAIR, col_hair)
-	_add_box(st, wp[Bone.HAIR] + Vector3(0.0, 0.26, 0.03), Vector3(0.25, 0.20, 0.24), Bone.HAIR, col_hair)
-	_add_box(st, wp[Bone.HAIR] + Vector3(0.0, 0.40, 0.04), Vector3(0.16, 0.12, 0.16), Bone.HAIR, col_hair)
-	_add_box(st, wp[Bone.HAIR] + Vector3(-0.17, 0.18, -0.05), Vector3(0.11, 0.08, 0.08), Bone.HAIR, col_curler1)
-	_add_box(st, wp[Bone.HAIR] + Vector3(0.16, 0.28, -0.02), Vector3(0.11, 0.08, 0.08), Bone.HAIR, col_curler2)
-
-	# Slender Arms
-	_add_box(st, wp[Bone.UPPER_ARM_L] + Vector3(0.0, -0.13, 0.0), Vector3(0.10, 0.27, 0.10), Bone.UPPER_ARM_L, col_skin)
-	_add_box(st, wp[Bone.FOREARM_L] + Vector3(0.0, -0.14, 0.0), Vector3(0.09, 0.28, 0.09), Bone.FOREARM_L, col_skin)
-	_add_box(st, wp[Bone.UPPER_ARM_R] + Vector3(0.0, -0.13, 0.0), Vector3(0.10, 0.27, 0.10), Bone.UPPER_ARM_R, col_skin)
-	_add_box(st, wp[Bone.FOREARM_R] + Vector3(0.0, -0.14, 0.0), Vector3(0.09, 0.28, 0.09), Bone.FOREARM_R, col_skin)
-
-	# OVERSIZED HANDBAG on Handbag bone!
-	_add_box(st, wp[Bone.HANDBAG] + Vector3(0.0, 0.05, 0.0), Vector3(0.04, 0.16, 0.06), Bone.HANDBAG, col_bag) # strap
-	_add_box(st, wp[Bone.HANDBAG] + Vector3(0.02, -0.14, 0.0), Vector3(0.22, 0.30, 0.42), Bone.HANDBAG, col_bag) # giant bag
-	_add_box(st, wp[Bone.HANDBAG] + Vector3(0.135, -0.08, 0.0), Vector3(0.02, 0.08, 0.10), Bone.HANDBAG, col_gold) # gold clasp
-
-	# Legs + One Intact Stiletto Heel (Left) & One Broken Heel (Right)
-	_add_box(st, wp[Bone.THIGH_L] + Vector3(0.0, -0.20, 0.0), Vector3(0.14, 0.40, 0.14), Bone.THIGH_L, col_skin)
-	_add_box(st, wp[Bone.SHIN_L] + Vector3(0.0, -0.19, 0.0), Vector3(0.11, 0.38, 0.11), Bone.SHIN_L, col_skin)
-	_add_box(st, wp[Bone.SHIN_L] + Vector3(0.0, -0.39, -0.04), Vector3(0.12, 0.06, 0.22), Bone.SHIN_L, col_heel)
-	_add_box(st, wp[Bone.SHIN_L] + Vector3(0.0, -0.43, 0.04), Vector3(0.04, 0.08, 0.04), Bone.SHIN_L, col_heel) # intact heel spike!
-
-	_add_box(st, wp[Bone.THIGH_R] + Vector3(0.0, -0.20, 0.0), Vector3(0.14, 0.40, 0.14), Bone.THIGH_R, col_skin)
-	_add_box(st, wp[Bone.SHIN_R] + Vector3(0.0, -0.19, 0.0), Vector3(0.11, 0.38, 0.11), Bone.SHIN_R, col_skin)
-	_add_box(st, wp[Bone.SHIN_R] + Vector3(0.0, -0.40, -0.04), Vector3(0.12, 0.05, 0.21), Bone.SHIN_R, col_heel) # broken flat!
-
-	st.generate_normals()
+	var skin := Color("99998a") if lean else Color("888f88")
+	var coat := Color("55403c") if lean else Color("39474b")
+	var pants := Color("27292f")
+	var wound := Color("541918")
+	var width := 0.86 if lean else 1.0
+	_form(st, 0, wp[0], Vector3(.235,.16,.15), pants)
+	_form(st, 1, wp[1], Vector3(.208*width,.24,.14), coat.darkened(.22))
+	_form(st, 2, wp[2], Vector3(.265*width,.245,.166), coat)
+	for i in 9:
+		_form(st,1,wp[1]+Vector3((i-4)*.04,-.08,-.114+.003*pow(i-4,2)),Vector3(.029,.09+.03*sin(i*5),.022),coat)
+	for i in 5:
+		_form(st,2,wp[2]+Vector3(-.08+i*.02,.12-i*.035,-.137-i*.007),Vector3(.065-i*.009,.039,.017),wound)
+	_form(st,2,wp[2]+Vector3(0,.205,0),Vector3(.087,.15,.09),skin)
+	var face := wp[3]+Vector3(0,.078,-.06)
+	_form(st,3,face,Vector3(.116*width,.157,.125),skin)
+	_form(st,3,face+Vector3(0,.083,.018),Vector3(.119*width,.095,.134),pants)
+	_form(st,3,face+Vector3(0,-.092,-.04),Vector3(.085,.081,.083),skin.darkened(.18))
+	_form(st,3,face+Vector3(0,-.035,-.124),Vector3(.019,.038,.025),skin)
+	_form(st,3,face+Vector3(0,-.09,-.117),Vector3(.055,.033,.018),wound.darkened(.6))
+	for i in 6:
+		_form(st,3,face+Vector3((i-2.5)*.014,-.074,-.133),Vector3(.006,.012,.006),Color("bcad89"))
+	for side: int in [-1,1]:
+		var eye := face+Vector3(side*.044,.006,-.11)
+		_form(st,3,eye,Vector3(.044,.033,.021),Color("241b1c"))
+		_form(st,3,eye+Vector3(0,0,-.019),Vector3(.023,.013,.011),Color(1,.42,.04))
+		_form(st,3,face+Vector3(side*.106,0,.01),Vector3(.025,.042,.02),skin)
+		if lean:
+			_form(st,3,face+Vector3(side*.097,-.043,.052),Vector3(.034,.191,.085),pants)
+		var arm := 4 if side<0 else 6
+		var leg := arm+4
+		_form(st,arm,wp[arm]+Vector3(0,-.112,0),Vector3(.091,.2,.092),coat)
+		_form(st,arm+1,wp[arm+1]+Vector3(0,-.122,0),Vector3(.058,.177,.063),skin)
+		_form(st,arm+1,wp[arm+1]+Vector3(0,-.025,0),Vector3(.069,.08,.069),wound if side<0 else coat)
+		_form(st,arm+1,wp[arm+1]+Vector3(0,-.295,0),Vector3(.042,.083,.055),skin)
+		for i in 4:
+			_form(st,arm+1,wp[arm+1]+Vector3(-side*.019,-.374,(i-1.5)*.023),Vector3(.012,.051,.012),skin.darkened(.25))
+		_form(st,leg,wp[leg]+Vector3(0,-.17,0),Vector3(.111*width,.284,.123),pants)
+		_form(st,leg+1,wp[leg+1]+Vector3(0,-.154,0),Vector3(.086,.231,.091),pants.lightened(.06))
+		_form(st,leg+1,wp[leg+1]+Vector3(0,-.36,-.051),Vector3(.094,.071,.157),Color("211d1c"))
 	return st.commit()
 
 
-func _add_box(st: SurfaceTool, center: Vector3, size: Vector3, bone_idx: int, col: Color) -> void:
-	var hx: float = size.x * 0.5
-	var hy: float = size.y * 0.5
-	var hz: float = size.z * 0.5
-	var v0 := center + Vector3(-hx, -hy, -hz)
-	var v1 := center + Vector3(hx, -hy, -hz)
-	var v2 := center + Vector3(hx, hy, -hz)
-	var v3 := center + Vector3(-hx, hy, -hz)
-	var v4 := center + Vector3(-hx, -hy, hz)
-	var v5 := center + Vector3(hx, -hy, hz)
-	var v6 := center + Vector3(hx, hy, hz)
-	var v7 := center + Vector3(-hx, hy, hz)
-
-	var bones := PackedInt32Array([bone_idx, 0, 0, 0])
-	var weights := PackedFloat32Array([1.0, 0.0, 0.0, 0.0])
-
-	for f: Array in [
-		[v0, v1, v2, v3], [v5, v4, v7, v6],
-		[v4, v0, v3, v7], [v1, v5, v6, v2],
-		[v3, v2, v6, v7], [v4, v5, v1, v0],
-	]:
-		for tri: Array in [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]:
-			for v: Vector3 in tri:
-				st.set_color(col)
-				st.set_bones(bones)
-				st.set_weights(weights)
-				st.add_vertex(v)
+func _form(st: SurfaceTool, bone: int, center: Vector3, radius: Vector3, tint: Color) -> void:
+	var sphere := SphereMesh.new()
+	sphere.radius = 1
+	sphere.height = 2
+	sphere.radial_segments = 10
+	sphere.rings = 6
+	var arrays := sphere.get_mesh_arrays()
+	for id: int in arrays[Mesh.ARRAY_INDEX]:
+		var n: Vector3 = arrays[Mesh.ARRAY_VERTEX][id]
+		st.set_normal((n/radius).normalized())
+		st.set_color(tint.darkened(.09+.085*sin(id*13.0)))
+		st.set_bones(PackedInt32Array([bone,0,0,0]))
+		st.set_weights(PackedFloat32Array([1,0,0,0]))
+		st.add_vertex(center+n*radius)
 
 
 func _build_animation_library() -> AnimationLibrary:

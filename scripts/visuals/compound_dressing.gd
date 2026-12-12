@@ -9,7 +9,7 @@ extends Node3D
 const NON_SOLID_DECORATION_REASONS := {
 	"ground_overlay": "Flat 0.01m-0.02m dirt/grass/outer-ground surface overlays flush on floor or outside playable bounds; Floor StaticBody3D provides collision.",
 	"overhead_fixture": "Ceiling-mounted HangingLamp (y >= 2.6m) and overhead doorway lintel (y >= 2.15m) above player height (1.8m).",
-	"tree_canopy": "Elevated foliage cone (y >= 2.6m) above the solid tree trunk; trunk StaticBody3D blocks movement into the tree.",
+	"tree_canopy": "Elevated branches (y >= 2.6m) above the solid tree trunk; trunk StaticBody3D blocks movement into the tree.",
 	"thin_tarp": "Thin 0.04m fabric tarp resting on top of StartRoom crate; underlying crate StaticBody3D provides solid collision.",
 	"headlight_lens": "Flush 0.06m emissive headlight lens meshes on CrashedCar; vehicle body StaticBody3Ds cover the hull.",
 	"creaking_board": "Thin 0.05m decorative loose fence boards mounted flush against exterior fence; fence posts/rails provide collision.",
@@ -38,7 +38,42 @@ func _ready() -> void:
 	_build_interior_props()
 	_build_yard_farm_clutter()
 	_build_phase13_props_and_animated()
+	for z: float in [-9.0,-3.0,3.0,9.0]:
+		_add_box(self,Vector3(0,3.72,z),Vector3(12.5,.24,6),MAT_WOOD)
+		_add_box(self,Vector3(0,3.45,z),Vector3(12,.3,.24),MAT_METAL)
+	for x: float in [-12.0,12.0]:
+		var ash := CPUParticles3D.new()
+		ash.position = Vector3(x,7,0)
+		ash.amount = 480
+		ash.lifetime = 9
+		ash.preprocess = 8
+		ash.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		ash.emission_box_extents = Vector3(5,1,18)
+		ash.gravity = Vector3(.09,-.18,.025)
+		ash.initial_velocity_max = .45
+		ash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var flake := QuadMesh.new()
+		flake.size = Vector2(.016,.026)
+		var dust := StandardMaterial3D.new()
+		dust.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		dust.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dust.albedo_color = Color("968f82")
+		flake.material = dust
+		ash.mesh = flake
+		add_child(ash)
 	_build_story_signs()
+	var soot := StandardMaterial3D.new()
+	soot.albedo_color = Color("201e1d")
+	var stain := StandardMaterial3D.new()
+	stain.albedo_color = Color("521819")
+	stain.roughness = .36
+	for center: Vector3 in [Vector3(-3,.009,7),Vector3(2,.009,-4),Vector3(-2,.009,-10)]:
+		for i in 14:
+			var spot := _add_cyl(self,center+Vector3(sin(i*13)*.066*i,i*.0002,cos(i*4)*.046*i),.39/(i+1),.004,stain if center.x<0 else soot,Vector3.ZERO,false,"ground_overlay")
+			spot.scale.z = .56
+	for i in 18:
+		var piece := _add_box(self,Vector3(5.24+.21*sin(i*3),.066,2.0+i*.17),Vector3(.21,.14,.27),MAT_CONCRETE,i*1.8)
+		piece.rotation.x = sin(i)*.47
 
 
 func _process(delta: float) -> void:
@@ -127,7 +162,7 @@ func _add_box(parent: Node3D, pos: Vector3, sz: Vector3, mat: Material, rot_y: f
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation.y = rot_y
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if solid else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	if solid:
 		var surf: String = surface if not surface.is_empty() else _infer_surface(mat)
@@ -148,7 +183,7 @@ func _add_cyl(parent: Node3D, pos: Vector3, r: float, h: float, mat: Material, r
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation = rot
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if solid else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	if solid:
 		var surf: String = surface if not surface.is_empty() else _infer_surface(mat)
@@ -168,7 +203,7 @@ func _add_cone(parent: Node3D, pos: Vector3, top_r: float, bottom_r: float, h: f
 	mi.mesh = cone
 	mi.material_override = mat
 	mi.position = pos
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if solid else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	if solid:
 		var surf: String = surface if not surface.is_empty() else _infer_surface(mat)
@@ -209,17 +244,21 @@ func _build_outdoor_ground_and_treeline() -> void:
 		Vector3(-16.0, 0.0, -2.0), Vector3(16.0, 0.0, 1.5),
 	]:
 		_add_cyl(self, tp + Vector3(0.0, 1.8, 0.0), 0.22, 3.6, trunk_mat)
-		_add_cone(self, tp + Vector3(0.0, 4.5, 0.0), 0.15, 1.45, 3.8, leaf_mat, 8, false, "tree_canopy")
+		for i in 9:
+			var angle := i*2.4+tp.x
+			var branch := _add_cone(self,tp+Vector3(.64*cos(angle),3.58+i*.22,.64*sin(angle)),.023,.11,2.1,trunk_mat,7,false,"tree_canopy")
+			branch.rotation = Vector3(.82*sin(angle),0,-.82*cos(angle))
+		_add_cone(self,tp+Vector3(0,4.7,0),.055,.22,3.4,trunk_mat,8,false,"tree_canopy")
 
 	# Distant tree-line silhouette ring via MultiMeshInstance3D (48 trees, 1 draw call)
 	var mm_inst := MultiMeshInstance3D.new()
 	_mark_non_solid(mm_inst, "distant_treeline")
 	var mm := MultiMesh.new()
-	var tree_mesh := CylinderMesh.new()
-	tree_mesh.top_radius = 0.3
-	tree_mesh.bottom_radius = 2.6
+	var tree_mesh := SphereMesh.new()
+	tree_mesh.radius = 2.6
 	tree_mesh.height = 11.0
-	tree_mesh.radial_segments = 6
+	tree_mesh.radial_segments = 8
+	tree_mesh.rings = 6
 	var sil_mat := StandardMaterial3D.new()
 	sil_mat.albedo_color = Color(0.025, 0.035, 0.035, 1.0)
 	sil_mat.roughness = 1.0
@@ -296,15 +335,31 @@ func _build_phase13_props_and_animated() -> void:
 	car.position = Vector3(-7.6, 0.0, -15.4)
 	car.rotation.y = 0.42
 	add_child(car)
-	var car_mat := StandardMaterial3D.new()
-	car_mat.albedo_color = Color(0.22, 0.27, 0.32, 1.0)
-	car_mat.roughness = 0.55
-	car_mat.metallic = 0.45
-	_add_box(car, Vector3(0.0, 0.55, 0.0), Vector3(1.8, 0.65, 3.8), car_mat, 0.0, true, "", "metal")
-	_add_box(car, Vector3(0.0, 1.12, -0.2), Vector3(1.55, 0.52, 1.9), car_mat, 0.0, true, "", "metal")
+	var car_mat := MAT_METAL.duplicate() as StandardMaterial3D
+	car_mat.albedo_color = Color("ae6741")
+	var rubber := StandardMaterial3D.new()
+	rubber.albedo_color = Color("211f21")
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color("1c333a")
+	glass.metallic = .52
+	glass.roughness = .15
+	var hull := _add_box(car, Vector3(0,.55,0),Vector3(1.8,.65,3.8),car_mat,0,true,"","metal")
+	hull.mesh = _wreck_shell(.9,.325,1.9,.87,.78)
+	var cab := _add_box(car,Vector3(0,1.12,-.2),Vector3(1.55,.52,1.9),glass,0,true,"","metal")
+	cab.mesh = _wreck_shell(.775,.26,.95,.79,.61)
+	_add_box(car,Vector3(0,1.36,-.2),Vector3(1.27,.085,1.23),car_mat)
+	for side: int in [-1,1]:
+		_add_box(car,Vector3(side*.698,1.11,-.19),Vector3(.065,.57,.10),car_mat).rotation.z = side*.32
+		for end: int in [-1,1]:
+			var pillar := _add_box(car,Vector3(side*.7,1.11,-.2+end*.75),Vector3(.09,.69,.08),car_mat)
+			pillar.rotation = Vector3(-end*.57,0,side*.31)
+	for i in 6:
+		_add_box(car,Vector3(0,.41+i*.045,1.87),Vector3(.71,.027,.085),rubber)
+	_add_box(car,Vector3(.04,.3,1.91),Vector3(1.69,.12,.14),MAT_METAL,.06)
 	for wx: float in [-0.92, 0.92]:
 		for wz: float in [-1.15, 1.15]:
-			_add_cyl(car, Vector3(wx, 0.34, wz), 0.34, 0.24, MAT_CONCRETE, Vector3(0.0, 0.0, PI * 0.5))
+			_add_cyl(car, Vector3(wx, 0.34, wz), 0.34, 0.24, rubber, Vector3(0.0, 0.0, PI * 0.5))
+			_add_cyl(car,Vector3(wx,.34,wz),.19,.26,car_mat,Vector3(0,0,PI*.5))
 	_car_headlight_mat = StandardMaterial3D.new()
 	_car_headlight_mat.albedo_color = Color(1.0, 0.92, 0.7)
 	_car_headlight_mat.emission_enabled = true
@@ -443,3 +498,27 @@ func _add_sign(pos: Vector3, text: String, col: Color, rot_y: float = 0.0) -> vo
 	lbl.outline_modulate = Color(0.02, 0.02, 0.03, 1.0)
 	lbl.outline_size = 6
 	add_child(lbl)
+
+
+func _wreck_shell(x: float,y: float,z: float,roof_x: float,roof_z: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array[Vector3] = []
+	for level in 3:
+		var w: float = x*[.89,1.,roof_x][level]
+		var d: float = z*[.92,1.,roof_z][level]
+		for p: Vector2 in [Vector2(-.83,-1),Vector2(.83,-1),Vector2(1,-.86),Vector2(1,.86),Vector2(.83,1),Vector2(-.83,1),Vector2(-1,.86),Vector2(-1,-.86)]:
+			var dent := .14 if p.x<0 and p.y>.92 and level==2 else 0.
+			rings.append(Vector3(w*p.x,y*(level-1)-dent,d*p.y-dent))
+	for level in 2:
+		for i in 8:
+			var a := level*8+i
+			var b := level*8+(i+1)%8
+			for index: int in [a,b,b+8,a,b+8,a+8]:
+				st.add_vertex(rings[index])
+	for i in 8:
+		st.add_vertex(Vector3.UP*y)
+		st.add_vertex(rings[16+i])
+		st.add_vertex(rings[16+(i+1)%8])
+	st.generate_normals()
+	return st.commit()

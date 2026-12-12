@@ -55,6 +55,8 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	if get_parent() is PlayerController and get_parent().downed:
+		return
 	if health_component == null or health_component.is_dead:
 		return
 	if health_component.current_health >= health_component.max_health:
@@ -85,6 +87,13 @@ func take_damage(amount: float, source: Node = null) -> float:
 	if health_component == null or health_component.is_dead or amount <= 0.0:
 		return 0.0
 
+	var player := get_parent() as PlayerController
+	if player:
+		if player.downed or player.grace>0:
+			return 0
+		if player.revive_ready and amount>=health_component.current_health:
+			player.begin_revive()
+			amount = maxf(0,health_component.current_health-1)
 	var applied: float = health_component.take_damage(amount, false, source)
 	if applied <= 0.0:
 		return 0.0

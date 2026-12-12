@@ -65,6 +65,33 @@ const DEFAULT_MOVEMENT_CONFIG := preload("res://resources/configuration/movement
 var is_crouching: bool = false
 var is_sliding: bool = false
 var is_paused: bool = false
+var instant_kill := false
+var revive_ready := false
+var downed := false
+var revive_progress := 0.0
+var bleed_time := 0.0
+var grace := 0.0
+
+func begin_revive() -> void:
+	downed = true
+	revive_ready = false
+	revive_progress = 0
+	bleed_time = 12
+	velocity = Vector3.ZERO
+
+func _update_revive(delta: float) -> void:
+	bleed_time -= delta
+	head.position.y = lerpf(head.position.y,.43,minf(delta*7,1))
+	revive_progress = revive_progress+delta if Input.is_action_pressed("interact") else 0.0
+	if revive_progress>=2.5:
+		downed = false
+		grace = 3
+		player_health.health_component.restore_full_health()
+		player_health.health_changed.emit(player_health.health_component.current_health,player_health.health_component.max_health)
+	elif bleed_time<=0:
+		downed = false
+		player_health.take_damage(player_health.health_component.max_health)
+
 var is_dead: bool = false
 var movement_profile: String = "riposte"
 var camera_bob_intensity: float = 1.0
@@ -73,6 +100,7 @@ var camera_shake_intensity: float = 1.0
 var landing_dip_intensity: float = 1.0
 
 var _pitch_degrees: float = 0.0
+var _step_sound := AudioStreamPlayer.new()
 var _bob_time: float = 0.0
 var _bob_amp: float = 0.0
 var _look_delta: Vector2 = Vector2.ZERO
@@ -90,6 +118,8 @@ var _slide_enabled: bool = true
 var _use_exp_damping: bool = true
 var _was_on_floor: bool = true
 var _prev_vertical_vel: float = 0.0
+var stamina := 5.0
+var exhausted := false
 var _was_sprinting: bool = false
 var _fov_kick: float = 0.0
 var _camera_shake: float = 0.0
@@ -101,6 +131,9 @@ var _sprint_weight: float = 0.0
 
 
 func _ready() -> void:
+	add_child(_step_sound)
+	_step_sound.stream = PlayerAudio._synth_tone(.14,132,49,.39,.28)
+	_step_sound.volume_db = -10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_apply_config_defaults()
 	floor_snap_length = 0.25
@@ -176,7 +209,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_pause()
 		return
 
-	if is_paused or is_dead:
+	if is_paused or is_dead or downed:
 		return
 
 	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
@@ -218,6 +251,17 @@ func _physics_process(delta: float) -> void:
 	if is_paused:
 		return
 
+	if is_sprinting_active() and velocity.length_squared()>1:
+		stamina = maxf(0,stamina-delta)
+		exhausted = stamina<=0
+	else:
+		stamina = minf(5,stamina+delta*1.25)
+		if stamina>=1.6:
+			exhausted = false
+	grace = maxf(0,grace-delta)
+	if downed:
+		_update_revive(delta)
+		return
 	_handle_controller_look(delta)
 	_handle_crouch(delta)
 	_handle_movement(delta)
@@ -401,6 +445,8 @@ func _get_target_speed() -> float:
 
 
 func is_sprinting_active() -> bool:
+	if exhausted:
+		return false
 	if is_crouching:
 		return false
 	var kb_sprint: bool = Input.is_action_pressed("sprint") and Input.is_action_pressed("move_forward")
@@ -471,7 +517,11 @@ func _update_camera_effects(delta: float) -> void:
 	var target_bob_amp: float = clampf(horizontal_speed / 5.0, 0.0, 1.5) if (is_on_floor() and not is_sliding) else 0.0
 	_bob_amp = lerpf(_bob_amp, target_bob_amp, 1.0 - exp(-8.0 * delta))
 	if horizontal_speed > 0.2 and is_on_floor() and not is_sliding:
+		var previous := floori(_bob_time/PI)
 		_bob_time += delta * PI * horizontal_speed / stride_len
+		if floori(_bob_time/PI)>previous:
+			_step_sound.pitch_scale = randf_range(.86,1.08)
+			_step_sound.play()
 	else:
 		_bob_time = 0.0
 
@@ -563,6 +613,8 @@ func _format_interact_prompt(raw: String) -> String:
 
 
 func get_interact_ui_state() -> Dictionary:
+	if downed:
+		return {"visible":true,"text":_format_interact_prompt("Hold E - Revive (%ds)"%ceili(bleed_time)),"affordable":true,"is_hold":true,"progress":revive_progress/2.5}
 	var empty_state := {
 		"visible": false,
 		"text": "",
@@ -626,6 +678,11 @@ func toggle_pause() -> void:
 
 
 func reset_for_new_run(spawn_transform: Transform3D) -> void:
+	revive_ready = false
+	downed = false
+	grace = 0
+	stamina = 5
+	exhausted = false
 	global_transform = spawn_transform
 	velocity = Vector3.ZERO
 	is_dead = false

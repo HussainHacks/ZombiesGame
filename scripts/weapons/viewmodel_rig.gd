@@ -57,6 +57,25 @@ var _sleeve_mats: Array[StandardMaterial3D] = []
 func _ready() -> void:
 	position = hip_position
 	_ensure_anim_node_and_clips()
+	# The viewmodel renders in a separate layer. Keep its fill off the world.
+	var key := OmniLight3D.new()
+	key.light_cull_mask = 2
+	key.light_color = Color("bcddf4")
+	key.light_energy = .46
+	key.omni_range = 1.1
+	key.position = Vector3(-.21,.32,.11)
+	add_child(key)
+	var rim := OmniLight3D.new()
+	rim.light_cull_mask = 2
+	rim.light_color = Color("ffc38b")
+	rim.light_energy = .24
+	rim.omni_range = .88
+	rim.position = Vector3(.23,.13,-.32)
+	add_child(rim)
+	hip_position.y += .039
+	if weapon_pivot.has_node("Slide") and weapon_pivot.has_node("FrontSight"):
+		_style_sidearm()
+	_finish_model()
 	_build_arm_rig()
 	_build_muzzle_smoke()
 	_set_meshes_layer_2(self)
@@ -187,17 +206,21 @@ func _create_single_arm(arm_name: String, skin_mat: StandardMaterial3D, sleeve_m
 	# Hand
 	var hand := MeshInstance3D.new()
 	hand.name = "Hand"
-	var hand_m := BoxMesh.new()
-	hand_m.size = Vector3(0.052, 0.048, 0.075)
+	var hand_m := _oval(Vector3(0.052, 0.048, 0.075))
 	hand.mesh = hand_m
 	hand.material_override = skin_mat
 	root_n.add_child(hand)
+	for i in 4:
+		var finger := MeshInstance3D.new()
+		finger.mesh = _oval(Vector3(.049,.016,.019))
+		finger.material_override = skin_mat
+		finger.position = Vector3(-side*.018,.016-i*.012,-.032+i*.006)
+		root_n.add_child(finger)
 
 	# Thumb
 	var thumb := MeshInstance3D.new()
 	thumb.name = "Thumb"
-	var thumb_m := BoxMesh.new()
-	thumb_m.size = Vector3(0.022, 0.026, 0.042)
+	var thumb_m := _oval(Vector3(0.022, 0.026, 0.042))
 	thumb.mesh = thumb_m
 	thumb.material_override = skin_mat
 	thumb.position = Vector3(-side * 0.026, 0.015, -0.01)
@@ -206,8 +229,7 @@ func _create_single_arm(arm_name: String, skin_mat: StandardMaterial3D, sleeve_m
 	# Forearm (skin wrist)
 	var forearm := MeshInstance3D.new()
 	forearm.name = "Forearm"
-	var fa_m := BoxMesh.new()
-	fa_m.size = Vector3(0.056, 0.056, 0.14)
+	var fa_m := _oval(Vector3(0.056, 0.056, 0.14))
 	forearm.mesh = fa_m
 	forearm.material_override = skin_mat
 	forearm.position = Vector3(side * 0.018, -0.02, 0.095)
@@ -217,8 +239,7 @@ func _create_single_arm(arm_name: String, skin_mat: StandardMaterial3D, sleeve_m
 	# Sleeve (upper forearm/cuff)
 	var sleeve := MeshInstance3D.new()
 	sleeve.name = "Sleeve"
-	var sl_m := BoxMesh.new()
-	sl_m.size = Vector3(0.072, 0.072, 0.24)
+	var sl_m := _oval(Vector3(0.072, 0.072, 0.24))
 	sleeve.mesh = sl_m
 	sleeve.material_override = sleeve_mat
 	sleeve.position = Vector3(side * 0.055, -0.055, 0.24)
@@ -325,6 +346,7 @@ func _process(delta: float) -> void:
 
 
 func trigger_fire(kick_back: float = 0.06, kick_pitch_deg: float = 6.0) -> void:
+	_eject()
 	_recoil_offset.z += kick_back
 	_recoil_offset.y += kick_back * 0.2
 	_recoil_rot.x += deg_to_rad(kick_pitch_deg)
@@ -357,6 +379,17 @@ func trigger_equip(draw_duration: float = 0.25) -> void:
 
 func trigger_reload(reload_duration: float = 1.6) -> void:
 	_is_reloading = true
+	if _mag:
+		if _reload_motion:
+			_reload_motion.kill()
+		_apply_hand_pose(_category)
+		var home := left_arm_root.position
+		_reload_motion = create_tween()
+		_reload_motion.set_trans(Tween.TRANS_SINE)
+		_reload_motion.tween_property(left_arm_root,"position",_home_mag+Vector3(-.035,-.025,0),reload_duration*.22)
+		_reload_motion.tween_method(_move_mag,0.0,1.0,reload_duration*.26)
+		_reload_motion.tween_method(_move_mag,1.0,0.0,reload_duration*.28)
+		_reload_motion.tween_property(left_arm_root,"position",home,reload_duration*.24)
 	var clip: String = "reload_%s" % _category
 	if anim_player != null:
 		if not anim_player.has_animation(clip):
@@ -367,6 +400,10 @@ func trigger_reload(reload_duration: float = 1.6) -> void:
 
 func set_reloading(reloading: bool) -> void:
 	_is_reloading = reloading
+	if not reloading and _mag and _reload_motion:
+		_reload_motion.kill()
+		_mag.position = _home_mag
+		_apply_hand_pose(_category)
 	if not reloading and anim_player != null and anim_player.is_playing():
 		if anim_player.current_animation.begins_with("reload_"):
 			anim_player.stop()
@@ -424,3 +461,113 @@ func update_pose(delta: float, look_delta: Vector2, horizontal_speed: float, is_
 	if weapon_pivot:
 		weapon_pivot.position = weapon_pivot.position.lerp(target_pivot_pos, clampf(14.0 * delta, 0.0, 1.0))
 		weapon_pivot.rotation = weapon_pivot.rotation.lerp(target_pivot_rot, clampf(14.0 * delta, 0.0, 1.0))
+
+
+var _mag: MeshInstance3D
+var _home_mag: Vector3
+var _reload_motion: Tween
+
+func _move_mag(t: float) -> void:
+	_mag.position = _home_mag+Vector3(-.055,-.21,.04)*t
+	left_arm_root.position = _mag.position+Vector3(-.035,-.025,0)
+
+func _oval(size: Vector3) -> ArrayMesh:
+	var sphere := SphereMesh.new()
+	sphere.radial_segments = 16
+	sphere.rings = 9
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(sphere,0,Transform3D(Basis.from_scale(size),Vector3.ZERO))
+	return st.commit()
+
+func _finish_model() -> void:
+	for part in weapon_pivot.get_children():
+		if not part is MeshInstance3D or not part.mesh is BoxMesh:
+			continue
+		if "Mag" in part.name:
+			_mag = part
+			_home_mag = part.position
+		var block := part.mesh as BoxMesh
+		var half := block.size*.5
+		var radius := minf(.006,half[half.min_axis_index()]*.38)
+		var inner := half-Vector3.ONE*radius
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# Round each face using a narrow border around its central plane.
+		for n: Vector3 in [Vector3.LEFT,Vector3.RIGHT,Vector3.UP,Vector3.DOWN,Vector3.FORWARD,Vector3.BACK]:
+			var a := Vector3.RIGHT if absf(n.x)<.5 else Vector3.UP
+			var b := a.cross(n)
+			var steps := [-1.0,-.88,.88,1.0]
+			for x in 3:
+				for y in 3:
+					for corner: Vector2i in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.ONE,Vector2i.ZERO,Vector2i.ONE,Vector2i.DOWN]:
+						var p := (n+a*float(steps[x+corner.x])+b*float(steps[y+corner.y]))*half
+						var q := p.clamp(-inner,inner)
+						var normal := (p-q).normalized()
+						st.set_normal(normal)
+						st.add_vertex(q+normal*radius)
+		part.mesh = st.commit()
+		if part.material_override is StandardMaterial3D:
+			var finish := part.material_override.duplicate() as StandardMaterial3D
+			finish.albedo_color = finish.albedo_color.lightened(.12)
+			finish.metallic = .38
+			finish.roughness = .37
+			finish.emission_enabled = true
+			finish.emission = finish.albedo_color*.34
+			part.material_override = finish
+
+
+func _eject() -> void:
+	var shell := MeshInstance3D.new()
+	var casing := CylinderMesh.new()
+	casing.top_radius = .005
+	casing.bottom_radius = .005
+	casing.height = .023
+	casing.radial_segments = 8
+	var brass := StandardMaterial3D.new()
+	brass.albedo_color = Color("d89e52")
+	brass.emission_enabled = true
+	brass.emission = Color("785120")
+	casing.material = brass
+	shell.mesh = casing
+	shell.layers = 2
+	add_child(shell)
+	shell.position = Vector3(.04,.045,-.04)
+	var spin := shell.create_tween().set_parallel()
+	spin.tween_property(shell,"position:x",.52,.41)
+	spin.tween_property(shell,"rotation",Vector3(7,2,5),.41)
+	spin.tween_property(shell,"position:y",.135,.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	spin.tween_property(shell,"position:y",-.48,.30).from(.135).set_delay(.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	spin.chain().tween_callback(shell.queue_free)
+
+
+func _style_sidearm() -> void:
+	ads_position.y = -.081
+	var graphite := StandardMaterial3D.new()
+	graphite.albedo_color = Color("28292b")
+	var bronze := StandardMaterial3D.new()
+	bronze.albedo_color = Color("986345")
+	var enamel := StandardMaterial3D.new()
+	enamel.albedo_color = Color("a2efd9")
+	_trim(Vector3(0,.008,-.032),Vector3(.046,.025,.184),graphite)
+	_trim(Vector3(0,.037,.084),Vector3(.032,.032,.012),graphite)
+	_trim(Vector3(0,.037,.091),Vector3(.019,.018,.003),bronze)
+	for side: int in [-1,1]:
+		_trim(Vector3(side*.014,.07,.059),Vector3(.013,.019,.025),graphite)
+		_trim(Vector3(side*.014,.075,.072),Vector3(.005,.004,.003),enamel)
+		_trim(Vector3(side*.023,.027,-.036),Vector3(.003,.004,.151),bronze)
+		_trim(Vector3(side*.024,.016,.019),Vector3(.006,.009,.047),graphite)
+		for i in 8:
+			_trim(Vector3(side*.022,.046,.061-i*.007),Vector3(.003,.031,.003),graphite).rotation.x = -.22
+	_trim(Vector3(0,.067,-.057),Vector3(.029,.004,.046),graphite)
+	_trim(Vector3(0,.069,-.057),Vector3(.016,.003,.036),bronze)
+
+func _trim(pos: Vector3, size: Vector3, finish: Material) -> MeshInstance3D:
+	var detail := MeshInstance3D.new()
+	var shape := BoxMesh.new()
+	shape.size = size
+	detail.position = pos
+	detail.mesh = shape
+	detail.material_override = finish
+	weapon_pivot.add_child(detail)
+	return detail

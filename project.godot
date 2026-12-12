@@ -137,3 +137,6 @@ weapon_prev={
 3d_physics/layer_3="enemy"
 3d_physics/layer_4="projectile_hitbox"
 3d_physics/layer_5="interactable"
+[display]
+
+tts/text_to_speech=true

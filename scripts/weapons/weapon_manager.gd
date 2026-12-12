@@ -50,6 +50,7 @@ func _ready() -> void:
 	_fire_player = AudioStreamPlayer.new()
 	_fire_player.name = "FireAudio"
 	_fire_player.bus = &"SFX"
+	_fire_player.max_polyphony = 6
 	add_child(_fire_player)
 
 	_reload_player = AudioStreamPlayer.new()
@@ -143,7 +144,7 @@ func _init_slots() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _player == null or _player.is_paused:
+	if _player == null or _player.is_paused or _player.downed:
 		return
 
 	for i: int in range(get_max_weapons()):
@@ -167,6 +168,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if _player and _player.downed:
+		return
 	if _player == null or _player.is_paused:
 		return
 
@@ -485,13 +488,18 @@ func _attach_character_sleeves(rig: ViewmodelRig, weapon_cat: String = "rifle") 
 
 func _apply_viewmodel_upgrade_tint(root_node: Node, tint: Color) -> void:
 	for child: Node in root_node.get_children():
-		if child is MeshInstance3D:
+		if child is MeshInstance3D and root_node.name=="WeaponPivot":
 			var mi := child as MeshInstance3D
 			var mat := StandardMaterial3D.new()
+			mat.albedo_texture = preload("res://resources/materials/dirt_grass_normal.png")
+			mat.uv1_triplanar = true
+			mat.uv1_scale = Vector3.ONE*3
+			mat.metallic = .68
+			mat.roughness = .26
 			mat.albedo_color = Color(0.28, 0.32, 0.38, 1.0).lerp(tint, 0.35)
 			mat.emission_enabled = true
 			mat.emission = tint
-			mat.emission_energy_multiplier = 0.65
+			mat.emission_energy_multiplier = 0.29
 			mi.material_override = mat
 		_apply_viewmodel_upgrade_tint(child, tint)
 
@@ -504,10 +512,12 @@ func _on_weapon_fired(recoil_pitch: float, recoil_yaw: float) -> void:
 		_player.add_camera_shake(shake_amt)
 
 	if active_viewmodel:
-		active_viewmodel.trigger_fire(0.055, recoil_pitch * 2.5)
+		active_viewmodel.trigger_fire(0.064, recoil_pitch * 2.9)
 
 	if active_weapon.data and _fire_sounds.has(active_weapon.data.category):
-		_fire_player.stream = _fire_sounds[active_weapon.data.category]
+		if _fire_player.stream != _fire_sounds[active_weapon.data.category]:
+			_fire_player.stream = _fire_sounds[active_weapon.data.category]
+		_fire_player.pitch_scale = randf_range(.97,1.035)
 		_fire_player.play()
 
 	var idm: Node = get_node_or_null("/root/InputDeviceManager")

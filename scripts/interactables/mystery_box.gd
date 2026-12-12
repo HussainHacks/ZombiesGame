@@ -2,7 +2,6 @@ class_name MysteryBox
 extends Purchasable
 ## Weighted random weapon crate with spin cycle, rarity lighting, expiry,
 ## pity-ruled electrical jam + refund, and anti-exploit guards.
-
 enum BoxState {
 	IDLE,
 	SPINNING,
@@ -49,11 +48,27 @@ func _ready() -> void:
 	super._ready()
 	add_to_group("mystery_box")
 	item_name = "Mystery Box"
+	var beacon := MeshInstance3D.new()
+	var shaft := CylinderMesh.new()
+	shaft.height = 35
+	shaft.bottom_radius = .12
+	shaft.top_radius = .9
+	var glow := StandardMaterial3D.new()
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = Color(.28,.78,1,.34)
+	shaft.material = glow
+	beacon.mesh = shaft
+	beacon.position.y = 18.25
+	beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(beacon)
 	_rng.randomize()
 	_tick_sfx = MysteryBoxAudio.create_spin_tick()
 	_chime_sfx = MysteryBoxAudio.create_result_chime()
 	_jam_sfx = MysteryBoxAudio.create_jam_surge()
 	_sync_visuals()
+
 
 
 func _exit_tree() -> void:

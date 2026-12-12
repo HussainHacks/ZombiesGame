@@ -154,6 +154,9 @@ func try_fire(camera: Camera3D, space_state: PhysicsDirectSpaceState3D, exclude_
 					hit_targets.append(hc)
 					var dmg_mult: float = pow(data.pierce_damage_falloff, pierce_idx) * damage_bonus_mult * (player_stats.get_stat(&"damage_multiplier") if player_stats != null else 1.0)
 					var eff_hs_mult: float = data.headshot_multiplier * headshot_bonus_mult * (player_stats.get_stat(&"headshot_bonus") if player_stats != null else 1.0)
+					dmg_mult *= 1.0-.36*smoothstep(data.range*.28,data.range,origin.distance_to(hit_pos))
+					if owner_node is PlayerController and owner_node.instant_kill:
+						dmg_mult = 1e6
 					var hit_res: Dictionary = hitbox.apply_hit(data.damage * dmg_mult, eff_hs_mult, owner_node)
 					if hit_res.get("applied", 0.0) > 0.0:
 						any_hit = true

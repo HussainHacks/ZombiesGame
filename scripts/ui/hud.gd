@@ -47,7 +47,36 @@ var _dialogue_blip_player: AudioStreamPlayer = null
 var _dialogue_blip_stream: AudioStreamWAV = null
 
 
+var _sting := preload("res://scripts/audio/night_score.gd").new()
+var _lens := ColorRect.new()
+var _tick := AudioStreamPlayer.new()
+var _pulse := AudioStreamPlayer.new()
+var _beat := 0.0
+
 func _ready() -> void:
+	_lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lens.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shader := Shader.new()
+	shader.code = """
+	shader_type canvas_item;
+	uniform float fade;
+	void fragment(){
+		vec2 p = UV-0.5;
+		float r = dot(p,p);
+		float grain = fract(sin(dot(floor(FRAGCOORD.xy),vec2(12.9898,78.233))+floor(TIME*24.))*43758.54);
+		COLOR = vec4(vec3(0.005,0.012,0.016),fade + grain*.047 + .61*smoothstep(.06,.52,r));
+	}
+	"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	_lens.material = mat
+	add_child(_lens)
+	move_child(_lens,0)
+	add_child(_sting)
+	add_child(_tick)
+	add_child(_pulse)
+	_tick.stream = PlayerAudio._synth_tone(.065,1650,420,.52,.32)
+	_pulse.stream = PlayerAudio._synth_tone(.22,90,43,.03,.55)
 	if hit_marker:
 		hit_marker.visible = false
 	if damage_indicator:
@@ -117,6 +146,11 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	(_lens.material as ShaderMaterial).set_shader_parameter("fade",clampf((_announcement_timer-1.1)*.32,0,.4))
+	_beat -= delta
+	if _low_health_alpha>.15 and _beat<=0:
+		_pulse.play()
+		_beat = .86-_low_health_alpha*.45
 	if _hit_timer > 0.0:
 		_hit_timer -= delta
 		if _hit_timer <= 0.0 and hit_marker:
@@ -126,7 +160,7 @@ func _process(delta: float) -> void:
 		_recent_damage_flash = maxf(_recent_damage_flash - 1.8 * delta, 0.0)
 
 	if damage_vignette:
-		damage_vignette.modulate.a = clampf(maxf(_recent_damage_flash, _low_health_alpha), 0.0, 0.9)
+		damage_vignette.modulate.a = clampf(maxf(_recent_damage_flash, _low_health_alpha*(.83+.17*sin(Time.get_ticks_msec()*.009))), 0.0, 0.9)
 
 	if _announcement_timer > 0.0:
 		_announcement_timer -= delta
@@ -202,7 +236,10 @@ func _on_round_started(round_num: int, total_zombies: int) -> void:
 	if round_label:
 		round_label.text = "ROUND %d" % round_num
 	_on_zombies_remaining_changed(total_zombies)
-	_show_announcement("ROUND %d" % round_num)
+	_sting.cue([0,1,-7],.36)
+	_show_announcement("ASH HOUNDS" if round_num%5==0 else "ROUND %d" % round_num)
+	if DisplayServer.get_name()!="headless" and DisplayServer.tts_get_voices().size()>0:
+		DisplayServer.tts_speak("Round %d"%round_num,"",85,.56,.83,0,true)
 
 
 func _on_round_ended(round_num: int) -> void:
@@ -305,6 +342,8 @@ func _exit_tree() -> void:
 
 func _on_dialogue_line_started(speaker_name: String, speaker_tint: Color, text: String, _duration: float, _category: String) -> void:
 	var set_m: Node = get_node_or_null("/root/SettingsManager")
+	if DisplayServer.get_name()!="headless" and DisplayServer.tts_get_voices().size()>0:
+		DisplayServer.tts_speak(text,"",72,.88+absf(speaker_name.hash()%5)*.06,1.05)
 	var subs_on: bool = bool(set_m.get("subtitles")) if set_m != null else true
 	if not subs_on:
 		if subtitle_panel != null:
@@ -347,6 +386,8 @@ func _on_damage_taken(amount: float, attacker_world_pos: Vector3, has_attacker_p
 func _on_hit_confirmed(is_headshot: bool, _is_kill: bool) -> void:
 	if hit_marker == null:
 		return
+	_tick.pitch_scale = 1.65 if is_headshot else (.64 if _is_kill else 1.0)
+	_tick.play()
 	hit_marker.visible = true
 	hit_marker.modulate = Color(1.0, 0.25, 0.2, 1.0) if is_headshot else Color(1.0, 1.0, 1.0, 0.95)
 	_hit_timer = 0.18 if is_headshot else 0.12

@@ -241,6 +241,11 @@ func _pick_weighted_entry(valid_entries: Array[Dictionary], total_weight: float)
 func _spawn_at(world_pos: Vector3, barricade: Barricade = null) -> ZombieAI:
 	var health_mult: float = round_config.get_health_multiplier(current_round)
 	var speed_mult: float = round_config.get_speed_multiplier(current_round)
+	if current_round%5==0:
+		speed_mult *= 1.8
+		health_mult *= .63
+	elif current_round>=5 and randf()<minf(.48,.12+.035*(current_round-5)):
+		speed_mult *= 1.45
 	var zombie: ZombieAI = _acquire_zombie()
 	if zombie == null:
 		return null
@@ -249,6 +254,8 @@ func _spawn_at(world_pos: Vector3, barricade: Barricade = null) -> ZombieAI:
 	if zombie.get_parent() == null:
 		_zombie_container.add_child(zombie)
 	zombie.reset_for_pool(world_pos, health_mult, speed_mult)
+	if current_round%5==0:
+		zombie.set_hound(true)
 	zombie.assign_barricade(barricade)
 	zombie.transition_to(ZombieAI.State.CHASE)
 
